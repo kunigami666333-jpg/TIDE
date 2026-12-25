@@ -1,0 +1,1117 @@
+-- BILLI TIDE rev 4 by Billi sigmo | standalone local interface. No remote dependencies.
+local player = game:GetService("Players").LocalPlayer
+local host = player:WaitForChild("PlayerGui")
+local previous = host:FindFirstChild("SpectralTide_1")
+if previous then
+    local shutdown=previous:FindFirstChild("TideShutdown")
+    if shutdown and shutdown:IsA("BindableFunction") then shutdown:Invoke() end
+    previous:Destroy()
+end
+
+local rgb, rect, offset = Color3.fromRGB, UDim2.new, UDim2.fromOffset
+local ink, card, edge = rgb(10,13,23), rgb(25,31,47), rgb(48,58,80)
+local white, dim = rgb(242,248,255), rgb(166,188,212)
+local themes = {
+    {"Lagoon", rgb(83,235,201), Enum.Font.GothamBold},
+    {"Iris", rgb(182,161,255), Enum.Font.SourceSansBold},
+    {"Sunset", rgb(255,172,111), Enum.Font.GothamMedium},
+    {"Glacier", rgb(122,202,255), Enum.Font.Code},
+    {"Ember", rgb(255,112,137), Enum.Font.GothamBlack},
+    {"Lime", rgb(197,241,116), Enum.Font.FredokaOne},
+}
+local function make(class, parent, props)
+    local obj = Instance.new(class)
+    for k,v in pairs(props) do obj[k] = v end
+    obj.Parent = parent
+    return obj
+end
+local function round(obj, radius)
+    make("UICorner", obj, {CornerRadius = UDim.new(0,radius)})
+    return obj
+end
+local function frame(parent, name, pos, size, color, radius)
+    return round(make("Frame",parent,{
+        Name=name, Position=pos, Size=size, BackgroundColor3=color, BorderSizePixel=0,
+    }),radius)
+end
+local tweenService=game:GetService("TweenService")
+local motion=true
+local runningTweens=setmetatable({},{__mode="k"})
+local function animate(obj,duration,goal)
+    local prior=runningTweens[obj]
+    if prior then
+        local same=true
+        for key,value in pairs(goal) do
+            if prior.goal[key]~=value then same=false break end
+        end
+        for key in pairs(prior.goal) do if goal[key]==nil then same=false break end end
+        if motion and same then return prior.tween end
+        prior.tween:Cancel()
+        runningTweens[obj]=nil
+    end
+    local different=false
+    for key,value in pairs(goal) do
+        if obj[key]~=value then different=true break end
+    end
+    if not different then return end
+    if not motion then
+        for key,value in pairs(goal) do obj[key]=value end
+        return
+    end
+    local tween=tweenService:Create(obj,TweenInfo.new(duration,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),goal)
+    runningTweens[obj]={tween=tween,goal=goal}
+    tween.Completed:Once(function()
+        local current=runningTweens[obj]
+        if current and current.tween==tween then runningTweens[obj]=nil end
+    end)
+    tween:Play()
+    return tween
+end
+local function text(parent, name, title, pos, size, fontSize, color, button)
+    local t = make(button and "TextButton" or "TextLabel",parent,{
+        Name=name, Text=title, Position=pos, Size=size, TextSize=fontSize,
+        TextColor3=color, Font=Enum.Font.GothamBold, BorderSizePixel=0,
+        BackgroundTransparency=button and 0 or 1, BackgroundColor3=card,
+        TextXAlignment=button and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
+        TextTruncate=Enum.TextTruncate.AtEnd,
+    })
+    if button then
+        round(t,13)
+        t.AutoButtonColor=false
+        local scale=make("UIScale",t,{Scale=1})
+        local function isPress(event)
+            local kind=event.UserInputType
+            return kind==Enum.UserInputType.Touch or kind==Enum.UserInputType.MouseButton1
+        end
+        t.InputBegan:Connect(function(event)
+            if isPress(event) then animate(scale,.08,{Scale=.955}) end
+        end)
+        t.InputEnded:Connect(function(event)
+            if isPress(event) then animate(scale,.2,{Scale=1}) end
+        end)
+        t.MouseLeave:Connect(function() animate(scale,.17,{Scale=1}) end)
+        t.Activated:Connect(function() animate(scale,.2,{Scale=1}) end)
+    end
+    return t
+end
+local gui = make("ScreenGui",host,{
+    Name="SpectralTide_1", ResetOnSpawn=false, DisplayOrder=15,
+    ZIndexBehavior=Enum.ZIndexBehavior.Sibling, ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets,
+})
+local root = make("Frame",gui,{
+    Name="SafeArea", Size=rect(1,0,1,0), BackgroundTransparency=1,
+})
+local panel = frame(root,"Panel",rect(.5,0,.5,0),rect(1,-20,1,-16),ink,22)
+panel.AnchorPoint = Vector2.new(.5,.5)
+make("UISizeConstraint",panel,{MaxSize=Vector2.new(412,488)})
+make("UIStroke",panel,{Color=edge,Thickness=1})
+local logo = frame(panel,"Mark",offset(16,14),offset(40,40),white,13)
+for i=0,2 do
+    local stripe=frame(logo,"Wave",offset(9+i*7,15-i*3),offset(4,11+i*3),ink,2)
+    stripe.Rotation=24
+end
+text(panel,"Title","BILLI TIDE",offset(68,11),rect(1,-175,0,25),20,white)
+text(panel,"Subtitle","by Billi sigmo • R4",offset(68,35),rect(1,-175,0,17),10,dim)
+local fold=text(panel,"Minimize","−",rect(1,-104,0,12),offset(44,44),23,white,true)
+local close=text(panel,"Close","×",rect(1,-54,0,12),offset(44,44),22,dim,true)
+local dock=text(root,"Reopen","BILLI",rect(0,12,.46,0),offset(72,46),14,ink,true)
+dock.AnchorPoint=Vector2.new(0,.5)
+dock.Visible=false
+
+local panelScale=make("UIScale",panel,{Scale=1})
+local mainTab=text(panel,"Controls","Controls",rect(0,14,0,66),rect(1/3,-14,0,44),13,white,true)
+local worldTab=text(panel,"World","World",rect(1/3,5,0,66),rect(1/3,-10,0,44),13,dim,true)
+local styleTab=text(panel,"Style","Style",rect(2/3,3,0,66),rect(1/3,-17,0,44),13,dim,true)
+local tint,themeFont=themes[1][2],themes[1][3]
+local refreshWorldTheme,stopWorld
+local function page(id,height)
+    return make("ScrollingFrame",panel,{
+        Name=id,Position=offset(14,120),Size=rect(1,-28,1,-130),
+        BackgroundTransparency=1,BorderSizePixel=0,CanvasSize=offset(0,height),
+        ScrollingDirection=Enum.ScrollingDirection.Y,ScrollBarThickness=2,ScrollBarImageColor3=edge,
+        ElasticBehavior=Enum.ElasticBehavior.Never,
+    })
+end
+local body=page("ControlsPage",480)
+local world=page("WorldPage",398)
+local style=page("StylePage",320)
+local pages={body,world,style}
+local tabs={mainTab,worldTab,styleTab}
+local currentPage=0
+local function showPage(index)
+    local changed=index~=currentPage
+    currentPage=index
+    for i,tab in ipairs(tabs) do
+        pages[i].Visible=i==index
+        animate(tab,.16,{BackgroundColor3=i==index and tint or card,TextColor3=i==index and ink or dim})
+    end
+    if changed then
+        local current=pages[index]
+        current.Position=offset(14,126)
+        animate(current,.19,{Position=offset(14,120)})
+    end
+end
+for i,tab in ipairs(tabs) do
+    tab.Activated:Connect(function() showPage(i) end)
+end
+showPage(1)
+local motionButton=text(style,"Motion","Animations   • ON",offset(0,242),rect(1,-6,0,46),14,white,true)
+motionButton.Activated:Connect(function()
+    motion=not motion
+    motionButton.Text=motion and "Animations   • ON" or "Animations   · OFF"
+    if not motion then
+        local active={}
+        for obj,record in pairs(runningTweens) do table.insert(active,{obj=obj,record=record}) end
+        for _,item in ipairs(active) do
+            item.record.tween:Cancel()
+            if item.obj.Parent then
+                for key,value in pairs(item.record.goal) do item.obj[key]=value end
+            end
+        end
+    end
+end)
+local banner=frame(body,"Crew",offset(0,0),rect(1,-4,0,98),card,16)
+local gradient=make("UIGradient",banner,{Rotation=12})
+banner.BackgroundColor3=white
+local name=text(banner,"DisplayName",player.DisplayName,offset(16,12),rect(1,-146,0,26),19,white)
+local meter=text(banner,"RunningSpeed","Run —",rect(1,-128,0,12),offset(112,26),13,white)
+meter.TextXAlignment=Enum.TextXAlignment.Right
+local caption=text(banner,"Caption","HEALTH",offset(16,43),offset(72,20),11,dim)
+local hp=text(banner,"Health","Waiting",offset(92,43),rect(1,-108,0,20),13,white)
+hp.TextXAlignment=Enum.TextXAlignment.Right
+local track=frame(banner,"Track",offset(16,72),rect(1,-32,0,8),ink,5)
+local bar=frame(track,"Value",offset(0,0),rect(0,0,1,0),white,5)
+
+local gauge=frame(body,"SpeedCard",offset(0,106),rect(1,-5,0,76),card,16)
+local less=text(gauge,"Slower","−",offset(10,10),offset(48,48),24,white,true)
+local more=text(gauge,"Faster","+",rect(1,-58,0,10),offset(48,48),23,white,true)
+local pace=text(gauge,"Preset","",offset(62,6),rect(1,-124,0,52),16,white,true)
+local rail=frame(gauge,"Rail",offset(14,63),rect(1,-28,0,4),edge,2)
+local fill=frame(rail,"Level",offset(0,0),rect(0,0,1,0),tint,2)
+local refreshFlags
+text(style,"Accent","ACCENT",offset(2,0),offset(90,22),11,dim)
+local choices={}
+local function apply(index)
+    tint,themeFont=themes[index][2],themes[index][3]
+    fill.BackgroundColor3=tint
+    showPage(currentPage)
+    if refreshWorldTheme then refreshWorldTheme() end
+    if refreshFlags then refreshFlags() end
+    logo.BackgroundColor3=tint
+    dock.BackgroundColor3=tint
+    bar.BackgroundColor3=tint
+    caption.TextColor3=tint
+    gradient.Color=ColorSequence.new(card:Lerp(tint,.16),card)
+    for i,b in ipairs(choices) do
+        b.BackgroundColor3=i==index and tint or card
+        b.TextColor3=i==index and ink or themes[i][2]
+    end
+end
+for i,theme in ipairs(themes) do
+    local b=text(style,theme[1],theme[1],rect(((i-1)%3)/3,0,0,28+54*math.floor((i-1)/3)),rect(1/3,-6,0,46),13,white,true)
+    b.Font=theme[3]
+    choices[i]=b
+    b.Activated:Connect(function() apply(i) end)
+end
+apply(1)
+text(style,"Position","MINIMIZED BUTTON",offset(2,148),rect(1,0,0,20),11,dim)
+local left=text(style,"Left","Left",offset(0,178),rect(.5,-6,0,46),14,white,true)
+local right=text(style,"Right","Right",rect(.5,0,0,178),rect(.5,-6,0,46),14,white,true)
+local function align(onRight)
+    dock.AnchorPoint=Vector2.new(onRight and 1 or 0,.5)
+    dock.Position=rect(onRight and 1 or 0,onRight and -12 or 12,.46,0)
+    left.BackgroundColor3=onRight and card or edge
+    right.BackgroundColor3=onRight and edge or card
+    left.TextColor3=onRight and dim or white
+    right.TextColor3=onRight and white or dim
+end
+left.Activated:Connect(function() align(false) end)
+right.Activated:Connect(function() align(true) end)
+align(false)
+
+-- Local settings, in studs and seconds. No game-specific IDs or remotes.
+local players = game:GetService("Players")
+local input = game:GetService("UserInputService")
+local run = game:GetService("RunService")
+local rates = {32, 54, 80, 110}
+local speed = 54
+local function control(id,title,x,y)
+    return text(body,id,title,rect(x,0,0,y),rect(.5,-6,0,46),13,white,true)
+end
+local fly = control("Flight","Flight",.5,190)
+local boost = control("Boost","Speed",0,190)
+local idle = control("Idle","Anti-AFK",.5,298)
+local selectNPC = control("Pick","Pick nearest NPC",0,244)
+local farm = control("Farm","Farm",.5,244)
+local jumpTest = control("JumpTest","Test jump",0,352)
+local autoAttack = control("AutoAttack","Auto attack",.5,352)
+local note = text(body,"Status","Tap the number for presets. Use − and + to fine-tune.",offset(2,406),rect(1,-8,0,62),12,dim)
+note.TextWrapped=true
+note.TextTruncate=Enum.TextTruncate.None
+local function flag(button,label,on)
+    button.Text=label .. (on and "  • ON" or "  · OFF")
+    animate(button,.17,{BackgroundColor3=on and card:Lerp(tint,.24) or card,TextColor3=on and tint or white})
+end
+local rise=text(root,"Rise","UP",rect(1,-76,.5,-54),offset(62,48),14,white,true)
+local fall=text(root,"Fall","DOWN",rect(1,-76,.5,2),offset(62,48),13,white,true)
+local velocity,attachment,flightStep,held,vertical
+local fast,original,applied,walkWatch
+local idleWatch,loop,walking,selected
+local attackWatch,pressedTool,pressedAt,lastPress
+local observedTool,attackEvent,attackCount,attackRequests
+local jumpProbe,jumpGeneration= nil,0
+local idleCountdown=nil
+local JUMP_INTERVAL,ATTACK_INTERVAL,ATTACK_HOLD=300,.20,.09
+local owner,death,removed
+local function characterParts()
+    local c=player.Character
+    local h=c and c:FindFirstChildOfClass("Humanoid")
+    local part=c and c:FindFirstChild("HumanoidRootPart")
+    if not h or not part or not part:IsA("BasePart") or h.Health<=0 or h.Sit or part.Anchored then return end
+    return c,h,part
+end
+local function buttons()
+    flag(fly,"Flight",velocity~=nil)
+    flag(boost,"Speed",fast~=nil)
+    flag(farm,"Farm",loop~=nil)
+    flag(idle,"Anti-AFK",idleWatch~=nil)
+    if idleCountdown then
+        idle.Text=string.format("Jump %d:%02d",math.floor(idleCountdown/60),idleCountdown%60)
+    end
+    flag(autoAttack,"Auto attack",attackWatch~=nil)
+    pace.Text=tostring(speed).." studs/s"
+    less.TextColor3=speed<=16 and dim or tint
+    more.TextColor3=speed>=110 and dim or tint
+    animate(fill,.2,{Size=rect(speed/110,0,1,0)})
+    rise.Visible=velocity~=nil and not panel.Visible
+    fall.Visible=rise.Visible
+    local x=dock.AnchorPoint.X==1
+    rise.Position=x and rect(0,14,.5,-54) or rect(1,-76,.5,-54)
+    fall.Position=x and rect(0,14,.5,2) or rect(1,-76,.5,2)
+end
+refreshFlags=buttons
+local function release()
+    held=nil
+    vertical=0
+end
+local function endFlight()
+    release()
+    if flightStep then flightStep:Disconnect() flightStep=nil end
+    if velocity then velocity:Destroy() velocity=nil end
+    if attachment then attachment:Destroy() attachment=nil end
+end
+local function endBoost()
+    if walkWatch then walkWatch:Disconnect() walkWatch=nil end
+    if fast and fast.Parent and fast.WalkSpeed==applied then fast.WalkSpeed=original end
+    fast=nil
+end
+local function endFarm()
+    if loop then loop:Disconnect() loop=nil end
+    if walking and walking.Parent then walking:Move(Vector3.zero) end
+    walking=nil
+end
+local function clearMotion()
+    endFarm()
+    endFlight()
+    endBoost()
+    if death then death:Disconnect() death=nil end
+    if removed then removed:Disconnect() removed=nil end
+    owner=nil
+end
+local function releaseAttack()
+    if pressedTool then
+        local tool=pressedTool
+        pressedTool=nil
+        pcall(function() tool:Deactivate() end)
+    end
+end
+local function disconnectAttackEvent()
+    if attackEvent then attackEvent:Disconnect() attackEvent=nil end
+    observedTool=nil
+end
+local function endAttack()
+    if attackWatch then attackWatch:Disconnect() attackWatch=nil end
+    releaseAttack()
+    disconnectAttackEvent()
+end
+local function resetJumpProbe()
+    jumpGeneration+=1
+    if jumpProbe then jumpProbe:Disconnect() jumpProbe=nil end
+    jumpTest.Text="Test jump"
+end
+local function stop()
+    clearMotion()
+    if idleWatch then idleWatch:Disconnect() idleWatch=nil end
+    idleCountdown=nil
+    resetJumpProbe()
+    endAttack()
+    if stopWorld then stopWorld() end
+    if gui.Parent then buttons() end
+end
+local reset=text(body,"StopAll","Stop all",offset(0,298),rect(.5,-6,0,46),14,white,true)
+reset.TextColor3=rgb(255,154,151)
+reset.Activated:Connect(function()
+    stop()
+    note.Text="All controls off."
+end)
+local function track(h)
+    if owner==h then return end
+    clearMotion()
+    owner=h
+    death=h.Died:Connect(stop)
+    removed=h.AncestryChanged:Connect(function()
+        if not h:IsDescendantOf(workspace) then stop() end
+    end)
+end
+local function altitude(button,sign)
+    button.InputBegan:Connect(function(event)
+        local kind=event.UserInputType
+        if velocity and (kind==Enum.UserInputType.Touch or kind==Enum.UserInputType.MouseButton1) then
+            held=event
+            vertical=sign
+        end
+    end)
+end
+altitude(rise,1)
+altitude(fall,-1)
+fly.Activated:Connect(function()
+    if velocity then
+        endFlight()
+        note.Text="Flight off."
+    else
+        local c,h,part=characterParts()
+        if not c then note.Text="Stand up and wait for your character." return end
+        track(h)
+        endFarm()
+        release()
+        attachment=make("Attachment",part,{Name="TideLift"})
+        velocity=make("LinearVelocity",part,{
+            Name="TideFlight",Attachment0=attachment,RelativeTo=Enum.ActuatorRelativeTo.World,
+            VelocityConstraintMode=Enum.VelocityConstraintMode.Vector,VectorVelocity=Vector3.zero,
+            MaxForce=math.clamp(part.AssemblyMass*(workspace.Gravity+600),1000,1000000),
+        })
+        flightStep=run.PreSimulation:Connect(function()
+            if not velocity then return end
+            local current,hum,rootPart=characterParts()
+            if current~=c or hum~=h or rootPart~=part or velocity.Parent~=part or attachment.Parent~=part then
+                stop()
+                return
+            end
+            local dir=h.MoveDirection
+            local v=Vector3.new(dir.X,vertical,dir.Z)
+            velocity.VectorVelocity=v*(speed/math.max(1,v.Magnitude))
+        end)
+        note.Text="Minimize to fly. Steer with the stick and hold UP or DOWN."
+    end
+    buttons()
+end)
+boost.Activated:Connect(function()
+    if fast then
+        endBoost()
+        note.Text="Speed off."
+    else
+        local c,h=characterParts()
+        if not c then note.Text="Character unavailable." return end
+        track(h)
+        fast,original,applied=h,h.WalkSpeed,speed
+        note.Text="Speed on. Move the stick fully to check Run."
+        h.WalkSpeed=applied
+        walkWatch=h:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+            if fast==h and h.WalkSpeed~=applied then
+                endBoost()
+                note.Text="The game changed walk speed."
+                buttons()
+            end
+        end)
+    end
+    buttons()
+end)
+local function setSpeed(value)
+    speed=math.clamp(value,16,110)
+    if fast then
+        if fast.WalkSpeed~=applied then
+            endBoost()
+            note.Text="The game changed walk speed."
+        else
+            applied=speed
+            fast.WalkSpeed=speed
+        end
+    end
+    buttons()
+end
+less.Activated:Connect(function() setSpeed(speed-2) end)
+more.Activated:Connect(function() setSpeed(speed+2) end)
+pace.Activated:Connect(function()
+    for _,preset in ipairs(rates) do
+        if preset>speed then setSpeed(preset) return end
+    end
+    setSpeed(rates[1])
+end)
+-- Local-only diagnostics: verify an actual jump state and local elevation.
+-- The platform can still treat the player as idle; this is not guaranteed anti-idle.
+local function requestJump()
+    resetJumpProbe()
+    local c=player.Character
+    local human=c and c:FindFirstChildOfClass("Humanoid")
+    local rootPart=c and c:FindFirstChild("HumanoidRootPart")
+    if not human or not rootPart or human.Health<=0 then
+        jumpTest.Text="No character"
+        note.Text="Jump test: character not ready."
+        return
+    end
+    if human.Sit or rootPart.Anchored or velocity then
+        jumpTest.Text="Stand / land"
+        note.Text="Jump test: stand up, disable Flight and try on solid ground."
+        return
+    end
+    if not human:GetStateEnabled(Enum.HumanoidStateType.Jumping) then
+        jumpTest.Text="Jump disabled"
+        note.Text="Jump state disabled by the experience."
+        return
+    end
+    local initialY=rootPart.Position.Y
+    local initialState=human:GetState()
+    if initialState==Enum.HumanoidStateType.Jumping or initialState==Enum.HumanoidStateType.Freefall then
+        jumpTest.Text="Land first"
+        note.Text="Jump test: wait until you land."
+        return
+    end
+    local started=os.clock()
+    local peak,seenJump=initialY,false
+    local generation=jumpGeneration
+    jumpTest.Text="Testing..."
+    note.Text="Jump test: checking jump state and upward movement."
+    -- Set the standard jump request and request the Jumping state.
+    human.Jump=true
+    human:ChangeState(Enum.HumanoidStateType.Jumping)
+    seenJump=human:GetState()==Enum.HumanoidStateType.Jumping
+    jumpProbe=run.Heartbeat:Connect(function()
+        if generation~=jumpGeneration then return end
+        if not human.Parent or not rootPart.Parent or player.Character~=c then
+            resetJumpProbe()
+            return
+        end
+        local state=human:GetState()
+        seenJump=seenJump or state==Enum.HumanoidStateType.Jumping
+        peak=math.max(peak,rootPart.Position.Y)
+        if os.clock()-started<.8 then return end
+        jumpProbe:Disconnect()
+        jumpProbe=nil
+        if seenJump and peak-initialY>.35 then
+            jumpTest.Text="Jump OK"
+            note.Text=string.format("Jump observed locally: %.1f studs. Idle reset unverified.",peak-initialY)
+        else
+            jumpTest.Text="Jump failed"
+            note.Text=string.format("Jump not observed. State: %s; rise: %.1f studs.",state.Name,peak-initialY)
+        end
+    end)
+end
+jumpTest.Activated:Connect(requestJump)
+idle.Activated:Connect(function()
+    if idleWatch then
+        idleWatch:Disconnect()
+        idleWatch=nil
+        idleCountdown=nil
+        note.Text="Auto jump off."
+        buttons()
+    else
+        local nextJump=os.clock()+JUMP_INTERVAL
+        local lastSeconds=-1
+        idleCountdown=JUMP_INTERVAL
+        idleWatch=run.Heartbeat:Connect(function()
+            local now=os.clock()
+            local seconds=math.max(0,math.ceil(nextJump-now))
+            if seconds~=lastSeconds then
+                lastSeconds=seconds
+                idleCountdown=seconds
+                idle.Text=string.format("Jump %d:%02d",math.floor(seconds/60),seconds%60)
+            end
+            if now<nextJump then return end
+            nextJump=now+JUMP_INTERVAL
+            requestJump()
+        end)
+        note.Text="Auto jump every 5 min. Test jump checks movement now."
+        buttons()
+    end
+end)
+
+-- Repeat normal equipped Tool activation, with local Activated event evidence.
+-- This does not bypass weapon cooldowns or custom game combat handlers.
+local findNearbyNPC
+local function observeTool(tool)
+    if observedTool==tool then return end
+    disconnectAttackEvent()
+    observedTool=tool
+    attackCount=0
+    attackRequests=0
+    if tool then
+        attackEvent=tool.Activated:Connect(function() attackCount+=1 end)
+    end
+end
+autoAttack.Activated:Connect(function()
+    if attackWatch then
+        endAttack()
+        note.Text="Auto attack off."
+    else
+        attackCount,attackRequests=0,0
+        lastPress=-math.huge
+        local nextStatus,nextTarget=0,0
+        local target=nil
+        note.Text="Auto attack on. Equip a tool and approach an NPC (about 2.8 m)."
+        attackWatch=run.Heartbeat:Connect(function()
+            local c=player.Character
+            local human=c and c:FindFirstChildOfClass("Humanoid")
+            local tool=c and human and human.Health>0 and c:FindFirstChildOfClass("Tool")
+            local now=os.clock()
+            local rootPart=c and c:FindFirstChild("HumanoidRootPart")
+            if now>=nextTarget then
+                nextTarget=now+.25
+                target=rootPart and findNearbyNPC and findNearbyNPC(rootPart.Position,10) or nil
+            end
+            local inRange=target and target.Parent and rootPart and (target.Position-rootPart.Position).Magnitude<=10
+            if pressedTool and (pressedTool~=tool or loop or not inRange or now-pressedAt>=ATTACK_HOLD) then
+                releaseAttack()
+            end
+            observeTool(tool)
+            if now>=nextStatus then
+                nextStatus=now+1
+                if loop then
+                    autoAttack.Text="Farm active"
+                elseif not tool then
+                    autoAttack.Text="Equip a tool"
+                    note.Text="No equipped Roblox Tool found. Select a weapon first."
+                elseif not tool.Enabled then
+                    autoAttack.Text="Tool disabled"
+                    note.Text="The experience reports this Tool as disabled."
+                elseif not inRange then
+                    autoAttack.Text="Approach NPC"
+                    note.Text="No non-player NPC within about 2.8 m."
+                else
+                    autoAttack.Text=string.format("Attack %d/%d",attackCount,attackRequests)
+                    note.Text=string.format("%s: %d local Activated events / %d requests. Hits unverified.",tool.Name,attackCount,attackRequests)
+                end
+            end
+            if loop or not inRange or not tool or not tool.Enabled or pressedTool or now-lastPress<ATTACK_INTERVAL then
+                return
+            end
+            lastPress=now
+            attackRequests+=1
+            local ok,err=pcall(function() tool:Activate() end)
+            if ok then
+                pressedTool=tool
+                pressedAt=now
+            else
+                endAttack()
+                buttons()
+                note.Text="Tool:Activate failed: "..tostring(err)
+            end
+        end)
+    end
+    buttons()
+end)
+-- Pick from nearby loaded characters, excluding players. Keep the search local.
+local query=OverlapParams.new()
+query.MaxParts=192
+local function nearest(origin,radius,filter)
+    local found,best=nil,radius
+    local seen={}
+    for _,piece in ipairs(workspace:GetPartBoundsInRadius(origin,radius,query)) do
+        local model=piece:FindFirstAncestorOfClass("Model")
+        if not model or seen[model] then continue end
+        seen[model]=true
+        if filter and (model.Name~=filter.name or model.Parent~=filter.folder) then continue end
+        if model==player.Character or players:GetPlayerFromCharacter(model) then continue end
+        local h=model:FindFirstChildOfClass("Humanoid")
+        local p=model:FindFirstChild("HumanoidRootPart")
+        if not h or h.Health<=0 or not p or not p:IsA("BasePart") then continue end
+        local distance=(p.Position-origin).Magnitude
+        if distance<best then best=distance found=p end
+    end
+    return found
+end
+findNearbyNPC=nearest
+selectNPC.Activated:Connect(function()
+    endFarm()
+    selected=nil
+    local _,_,part=characterParts()
+    local p=part and nearest(part.Position,16)
+    if p then
+        selected={name=p.Parent.Name,folder=p.Parent.Parent,center=part.Position}
+        note.Text="Selected "..selected.name..". Equip a tool and tap Farm."
+    else
+        note.Text="No nearby NPC found within 16 studs."
+    end
+    buttons()
+end)
+farm.Activated:Connect(function()
+    if loop then
+        endFarm()
+        note.Text="Farm stopped."
+    elseif not selected then
+        note.Text="Pick a nearby NPC first."
+    else
+        local c,h,part=characterParts()
+        local tool=c and c:FindFirstChildOfClass("Tool")
+        if not tool then note.Text="Equip a tool first." return end
+        track(h)
+        endFlight()
+        local area=selected
+        local elapsed=0
+        local lastAction=-math.huge
+        walking=h
+        note.Text="Farm active near "..area.name..". No quest automation."
+        loop=run.Heartbeat:Connect(function(dt)
+            elapsed+=dt
+            if elapsed<0.35 then return end
+            elapsed=0
+            local current,hum,rootPart=characterParts()
+            if current~=c or hum~=h or rootPart~=part or tool.Parent~=c or
+                (part.Position-area.center).Magnitude>72 then
+                endFarm()
+                note.Text="Farm stopped. Check tool, character and location."
+                buttons()
+                return
+            end
+            local target=nearest(area.center,48,area)
+            if not target then
+                h:Move(Vector3.zero)
+                note.Text="Waiting for "..area.name
+                return
+            end
+            local delta=target.Position-part.Position
+            if delta.Magnitude>6 then
+                h:MoveTo(target.Position)
+            else
+                h:Move(Vector3.zero)
+                if tool.Enabled and os.clock()-lastAction>=0.7 then
+                    lastAction=os.clock()
+                    tool:Activate()
+                end
+            end
+            note.Text="Farm active • "..area.name
+        end)
+    end
+    buttons()
+end)
+-- World tools. A client sees only objects that Roblox has already streamed to it.
+do
+    local STUD_METERS=.28
+    local fruitNames={}
+    for word in string.gmatch("rocket spin blade spring bomb spike smoke flame ice sand dark eagle diamond light rubber ghost magma quake buddha love creation spider sound phoenix portal lightning pain blizzard gravity mammoth t-rex dough shadow venom gas spirit tiger yeti magnet kitsune control dragon chop falcon rumble leopard barrier revive", "%S+") do
+        fruitNames[word]=true
+    end
+    local function fruitPart(obj)
+        if not (obj:IsA("Tool") or obj:IsA("Model")) or obj:FindFirstChildOfClass("Humanoid") then return end
+        local original=obj:GetAttribute("OriginalName")
+        local label=type(original)=="string" and original or obj.Name
+        local normalized=string.lower(label)
+        if normalized:find("notifier",1,true) or normalized:find("dealer",1,true) or normalized:find("gacha",1,true) or normalized:find("shop",1,true) then return end
+        local prefix=normalized:match("^([%a]+)%-[%a]+$")
+        local isFruit=normalized=="fruit" or normalized:match("fruit%s*$") or fruitNames[normalized] or (prefix and fruitNames[prefix])
+        if not isFruit then return end
+        local part=obj:FindFirstChild("Handle")
+        if not part or not part:IsA("BasePart") then
+            -- Models need a Handle, avoiding trees, props and NPC decorations.
+            if obj:IsA("Model") then return end
+            part=obj:FindFirstChildWhichIsA("BasePart")
+        end
+        if part and part:IsA("BasePart") then return part,label end
+    end
+    local function worldButton(id,title,x,y)
+        return text(world,id,title,rect(x,0,0,y),rect(.5,-6,0,46),13,white,true)
+    end
+    text(world,"Heading","WORLD TOOLS",offset(2,0),rect(1,-6,0,24),13,dim)
+    local fruitToggle=worldButton("FruitESP","Fruit ESP",0,30)
+    local rescan=worldButton("Rescan","Scan map",.5,30)
+    local fruitStatus=text(world,"FruitStatus","Fruit markers off.",offset(2,86),rect(1,-8,0,56),14,dim)
+    fruitStatus.TextWrapped=true
+    fruitStatus.TextTruncate=Enum.TextTruncate.None
+    local gachaButton=text(world,"GachaGuide","Gacha guide",offset(0,151),rect(1,-6,0,46),14,white,true)
+    local gachaStatus=text(world,"GachaStatus","Find the nearby dealer; use the game's own interaction.",offset(2,205),rect(1,-8,0,68),13,dim)
+    gachaStatus.TextWrapped=true
+    gachaStatus.TextTruncate=Enum.TextTruncate.None
+    local fpsToggle=worldButton("FPS","FPS",0,282)
+    local sessionToggle=worldButton("Session","Session timer",.5,282)
+    local footer=text(world,"Info","All streamed map objects. Distances are approximate meters.",offset(2,338),rect(1,-8,0,48),12,dim)
+    footer.TextWrapped=true
+    local statsHud=text(root,"WorldStats","",rect(.5,-100,0,4),offset(200,24),12,white)
+    statsHud.TextXAlignment=Enum.TextXAlignment.Center
+    statsHud.BackgroundColor3=ink
+    statsHud.BackgroundTransparency=.22
+    statsHud.Visible=false
+    round(statsHud,10)
+    local markers,candidates={},{}
+    local fruitConn,statsConn,addedConn,removedConn
+    local scanQueue,scanIndex
+    local fpsOn,sessionOn=false,false
+    local sessionStart=os.clock()
+    local frames,elapsed,fps=0,0,0
+    local lastHud=""
+    local function destroyMarker(obj)
+        local marker=markers[obj]
+        if marker then marker.gui:Destroy() markers[obj]=nil end
+    end
+    local function clearMarkers()
+        for obj in pairs(markers) do destroyMarker(obj) end
+    end
+    -- Index all loaded items once in batches, then listen for spawn/stream events.
+    -- Keep equipped fruit candidates in the index but never display their markers.
+    -- This lets a fruit appear immediately when reparented from a character to the map.
+    local function consider(obj)
+        if not obj then return end
+        if obj:IsA("Tool") or (obj:IsA("Model") and obj:FindFirstChild("Handle")) then
+            candidates[obj]=true
+        end
+    end
+    local function beginScan()
+        table.clear(candidates)
+        scanQueue=workspace:GetDescendants()
+        scanIndex=1
+        fruitStatus.Text="Scanning loaded map..."
+    end
+    local function scanBatch()
+        if not scanQueue then return end
+        local last=math.min(scanIndex+399,#scanQueue)
+        for i=scanIndex,last do
+            local obj=scanQueue[i]
+            if obj.Parent and obj:IsDescendantOf(workspace) then consider(obj) end
+        end
+        scanIndex=last+1
+        if scanIndex>#scanQueue then scanQueue=nil scanIndex=nil end
+    end
+    local function groundFruit(obj)
+        local parent=obj.Parent
+        while parent and parent~=workspace do
+            if parent:IsA("Tool") or parent:IsA("Backpack") then return false end
+            if parent:IsA("Model") then
+                if parent:FindFirstChildOfClass("Humanoid") or fruitPart(parent) then return false end
+            end
+            parent=parent.Parent
+        end
+        return parent==workspace
+    end
+    local function styleMarker(marker)
+        marker.label.TextColor3=tint
+        marker.label.Font=themeFont
+        marker.stroke.Color=tint
+    end
+    local function newMarker(obj,part)
+        local bb=make("BillboardGui",host,{
+            Name="BilliTideFruitMarker",Adornee=part,Size=offset(155,43),
+            StudsOffsetWorldSpace=Vector3.new(0,2.4,0),AlwaysOnTop=false,
+            MaxDistance=0,LightInfluence=0,
+        })
+        local label=make("TextLabel",bb,{
+            Name="FruitDistance",Size=rect(1,0,1,0),BackgroundColor3=ink,
+            BackgroundTransparency=.18,BorderSizePixel=0,TextSize=14,
+            TextColor3=tint,Font=themeFont,TextStrokeTransparency=.7,
+            TextWrapped=true,TextTruncate=Enum.TextTruncate.AtEnd,
+        })
+        round(label,10)
+        local stroke=make("UIStroke",label,{Color=tint,Transparency=.32,Thickness=1})
+        local marker={gui=bb,label=label,stroke=stroke}
+        markers[obj]=marker
+        return marker
+    end
+    local function refreshFruits()
+        local c=player.Character
+        local origin=c and c:FindFirstChild("HumanoidRootPart")
+        if not origin then clearMarkers() fruitStatus.Text="Waiting for character." return end
+        local found={}
+        for obj in pairs(candidates) do
+            if not obj.Parent or not obj:IsDescendantOf(workspace) then
+                candidates[obj]=nil
+                continue
+            end
+            if not groundFruit(obj) then continue end
+            local part,label=fruitPart(obj)
+            if part then
+                local distance=(part.Position-origin.Position).Magnitude*STUD_METERS
+                table.insert(found,{obj=obj,part=part,label=label,distance=distance})
+            end
+        end
+        table.sort(found,function(a,b) return a.distance<b.distance end)
+        local keep={}
+        for _,item in ipairs(found) do
+            keep[item.obj]=true
+            local marker=markers[item.obj] or newMarker(item.obj,item.part)
+            if marker.gui.Adornee~=item.part then marker.gui.Adornee=item.part end
+            local caption=string.format("%s\n~%d m",item.label,math.floor(item.distance+.5))
+            if marker.label.Text~=caption then marker.label.Text=caption end
+        end
+        for obj in pairs(markers) do if not keep[obj] then destroyMarker(obj) end end
+        local closest=found[1]
+        local count=#found
+        if scanQueue then
+            fruitStatus.Text=string.format("Scanning loaded map... %d fruit(s) found",count)
+        elseif closest then
+            fruitStatus.Text=string.format("%d loaded • nearest: %s (~%d m)",count,closest.label,math.floor(closest.distance+.5))
+        else
+            fruitStatus.Text="No loaded ground fruits found."
+        end
+    end
+    local function endFruit()
+        if fruitConn then fruitConn:Disconnect() fruitConn=nil end
+        if addedConn then addedConn:Disconnect() addedConn=nil end
+        if removedConn then removedConn:Disconnect() removedConn=nil end
+        scanQueue,scanIndex=nil,nil
+        clearMarkers()
+        table.clear(candidates)
+        fruitStatus.Text="Fruit markers off."
+        flag(fruitToggle,"Fruit ESP",false)
+    end
+    fruitToggle.Activated:Connect(function()
+        if fruitConn then endFruit() return end
+        local updateElapsed=0
+        addedConn=workspace.DescendantAdded:Connect(function(obj)
+            consider(obj)
+            if obj:IsA("BasePart") then consider(obj.Parent) end
+        end)
+        removedConn=workspace.DescendantRemoving:Connect(function(obj)
+            if candidates[obj] then
+                candidates[obj]=nil
+                destroyMarker(obj)
+            end
+        end)
+        beginScan()
+        scanBatch()
+        refreshFruits()
+        fruitConn=run.Heartbeat:Connect(function(dt)
+            scanBatch()
+            updateElapsed+=dt
+            if updateElapsed>=.25 then updateElapsed=0 refreshFruits() end
+        end)
+        flag(fruitToggle,"Fruit ESP",true)
+    end)
+    rescan.Activated:Connect(function()
+        if fruitConn then beginScan() scanBatch() refreshFruits()
+        else fruitStatus.Text="Enable Fruit ESP first." end
+    end)
+    -- Only a guide: the game's actual Gacha dialog requires in-game interaction.
+    gachaButton.Activated:Connect(function()
+        local c=player.Character
+        local rootPart=c and c:FindFirstChild("HumanoidRootPart")
+        if not rootPart then gachaStatus.Text="Wait for your character." return end
+        local best,name
+        local function check(parent)
+            if not parent then return end
+            for _,obj in ipairs(parent:GetChildren()) do
+                local n=string.lower(obj.Name)
+                if obj:IsA("Model") and (n:find("gacha",1,true) or n:find("dealer cousin",1,true)) then
+                    local part=obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+                    if part and part:IsA("BasePart") then
+                        local d=(part.Position-rootPart.Position).Magnitude*STUD_METERS
+                        if not best or d<best then best,name=d,obj.Name end
+                    end
+                end
+            end
+        end
+        check(workspace)
+        check(workspace:FindFirstChild("NPCs"))
+        local textStatus=best and string.format("%s: ~%d m. Approach and use the game prompt.",name,math.floor(best+.5)) or "No loaded Gacha dealer nearby. Visit the Gacha NPC."
+        gachaStatus.Text=textStatus
+    end)
+    local function statsText()
+        local items={}
+        if fpsOn then table.insert(items,string.format("FPS %d",fps)) end
+        if sessionOn then
+            local seconds=math.floor(os.clock()-sessionStart)
+            table.insert(items,string.format("%02d:%02d:%02d",math.floor(seconds/3600),math.floor(seconds/60)%60,seconds%60))
+        end
+        local caption=table.concat(items,"  |  ")
+        if caption~=lastHud then statsHud.Text=caption lastHud=caption end
+    end
+    local function syncStats()
+        flag(fpsToggle,"FPS",fpsOn)
+        flag(sessionToggle,"Session timer",sessionOn)
+        statsHud.Visible=fpsOn or sessionOn
+        if statsHud.Visible and not statsConn then
+            frames,elapsed,fps=0,0,0
+            statsText()
+            statsConn=run.RenderStepped:Connect(function(dt)
+                frames+=1 elapsed+=dt
+                if elapsed>=1 then
+                    fps=math.floor(frames/elapsed+.5)
+                    frames,elapsed=0,0
+                    statsText()
+                end
+            end)
+        elseif not statsHud.Visible and statsConn then
+            statsConn:Disconnect() statsConn=nil
+        else
+            statsText()
+        end
+    end
+    fpsToggle.Activated:Connect(function() fpsOn=not fpsOn syncStats() end)
+    sessionToggle.Activated:Connect(function() sessionOn=not sessionOn syncStats() end)
+    refreshWorldTheme=function()
+        for _,marker in pairs(markers) do styleMarker(marker) end
+        fruitStatus.TextColor3=tint
+        fruitStatus.Font=themeFont
+        statsHud.TextColor3=tint
+        statsHud.Font=themeFont
+        flag(fruitToggle,"Fruit ESP",fruitConn~=nil)
+        flag(fpsToggle,"FPS",fpsOn)
+        flag(sessionToggle,"Session timer",sessionOn)
+    end
+    stopWorld=function()
+        endFruit()
+        fpsOn,sessionOn=false,false
+        syncStats()
+    end
+    refreshWorldTheme()
+end
+
+local lifecycle={
+    player.CharacterRemoving:Connect(function() stop() selected=nil end),
+    input.WindowFocusReleased:Connect(stop),
+    input.InputEnded:Connect(function(event) if event==held then release() end end),
+}
+local function cleanup()
+    stop()
+    for _,conn in ipairs(lifecycle) do conn:Disconnect() end
+    table.clear(lifecycle)
+end
+buttons()
+
+-- Only subscribe while visible. Reopening samples the current character.
+local listeners={}
+local function unsubscribe()
+    for _,connection in ipairs(listeners) do connection:Disconnect() end
+    table.clear(listeners)
+end
+local function watch(signal,callback)
+    table.insert(listeners,signal:Connect(callback))
+end
+local function bind(character)
+    unsubscribe()
+    watch(player.CharacterAdded,bind)
+    watch(player.CharacterRemoving,function(old)
+        if old==character then bind(nil) end
+    end)
+    local human=character and character:FindFirstChildOfClass("Humanoid")
+    if character then
+        watch(character.ChildAdded,function(child)
+            if child:IsA("Humanoid") then bind(character) end
+        end)
+        watch(character.ChildRemoved,function(child)
+            if child==human then bind(character) end
+        end)
+    end
+    local function update()
+        local max=human and human.MaxHealth or 0
+        local value=human and human.Health or 0
+        local valid=max>0 and max<math.huge and value==value and math.abs(value)<math.huge
+        local ratio=valid and math.clamp(value/max,0,1) or 0
+        bar.Size=rect(ratio,0,1,0)
+        hp.Text=valid and string.format("%.0f / %.0f",value,max) or "Unavailable"
+    end
+    meter.Text="Run —"
+    if human then
+        local lastSpeed=nil
+        watch(human.Running,function(speed)
+            if not panel.Visible or speed~=speed or speed<0 or speed>=math.huge then return end
+            local rounded=math.floor(speed+0.5)
+            if rounded~=lastSpeed then
+                meter.Text=string.format("Run %d st/s",rounded)
+                lastSpeed=rounded
+            end
+        end)
+        watch(human.HealthChanged,update)
+        watch(human:GetPropertyChangedSignal("MaxHealth"),update)
+    end
+    update()
+end
+local closed=false
+local minimizing=false
+fold.Activated:Connect(function()
+    if closed or minimizing or not panel.Visible then return end
+    minimizing=true
+    unsubscribe()
+    local function finish()
+        if closed or not panel.Parent then return end
+        panel.Visible=false
+        minimizing=false
+        dock.Visible=true
+        dock.Rotation=motion and -12 or 0
+        animate(dock,.26,{Rotation=0})
+        buttons()
+    end
+    local transition=animate(panelScale,.22,{Scale=.82})
+    if transition then
+        transition.Completed:Once(function()
+            -- A motion setting can cancel the tween; complete the requested fold anyway.
+            finish()
+        end)
+    else finish() end
+end)
+dock.Activated:Connect(function()
+    if closed or minimizing or not dock.Visible then return end
+    panelScale.Scale=motion and .82 or 1
+    panel.Visible=true
+    dock.Visible=false
+    animate(panelScale,.3,{Scale=1})
+    release()
+    buttons()
+    bind(player.Character)
+end)
+local shutdown=make("BindableFunction",gui,{Name="TideShutdown"})
+local function detach()
+    if closed then return end
+    closed=true
+    cleanup()
+    unsubscribe()
+end
+shutdown.OnInvoke=detach
+local function dispose()
+    detach()
+    gui:Destroy()
+end
+close.Activated:Connect(dispose)
+gui.Destroying:Connect(detach)
+if script and script:IsA("LocalScript") then script.Destroying:Connect(dispose) end
+bind(player.Character)
+
+-- One short, skippable reveal. No frame loop or simulated network progress.
+panel.Visible=false
+local intro=frame(root,"Intro",rect(.5,0,.5,0),rect(1,-26,1,-24),ink,24)
+intro.AnchorPoint=Vector2.new(.5,.5)
+make("UISizeConstraint",intro,{MaxSize=Vector2.new(350,218)})
+make("UIStroke",intro,{Color=edge,Thickness=1})
+local emblem=frame(intro,"Emblem",rect(.5,-26,.5,-86),offset(52,52),tint,17)
+emblem.Rotation=-30
+animate(emblem,.52,{Rotation=0})
+for i=0,2 do
+    local wave=frame(emblem,"Wave",offset(12+i*9,34),offset(6,1),ink,3)
+    wave.AnchorPoint=Vector2.new(0,1)
+    wave.Rotation=22
+    animate(wave,.28+i*.16,{Size=offset(6,13+i*5)})
+end
+local function line(id,caption,y,size,color)
+    local label=text(intro,id,caption,rect(0,0,.5,y),rect(1,0,0,32),size,color)
+    label.TextXAlignment=Enum.TextXAlignment.Center
+    label.TextTransparency=1
+    animate(label,.45,{TextTransparency=0})
+end
+line("Title","BILLI TIDE",-24,26,white)
+line("Signature","by Billi sigmo",5,15,tint)
+local path=frame(intro,"Track",rect(.15,0,.5,48),rect(.7,0,0,4),edge,2)
+local sweep=frame(path,"Sweep",offset(0,0),rect(0,0,1,0),tint,2)
+animate(sweep,.94,{Size=rect(1,0,1,0)})
+local skip=text(intro,"Skip","Tap to skip",rect(0,0,.5,54),rect(1,0,0,44),12,dim,true)
+skip.BackgroundTransparency=1
+local revealed=false
+local function reveal()
+    if revealed or closed then return end
+    revealed=true
+    intro:Destroy()
+    panelScale.Scale=.88
+    panel.Visible=true
+    animate(panelScale,.28,{Scale=1})
+end
+skip.Activated:Connect(reveal)
+task.delay(1.05,reveal)
+
+
+
+
